@@ -1,6 +1,11 @@
-app/server/node_modules
-app/web/node_modules
+frontend/node_modules/
+dist/
+.env
+__pycache__/
+*.db
+.pytest_cache/
 
+backend/.env
+backend/venv/
 
-app/server/.env
-app/web/.env
+frontend/.env
