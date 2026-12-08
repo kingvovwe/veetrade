@@ -6,6 +6,8 @@ __pycache__/
 .pytest_cache/
 
 backend/.env
+backend/.env.example
 backend/venv/
 
 frontend/.env
+frontend/.env.example
