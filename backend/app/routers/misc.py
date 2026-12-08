@@ -1,3 +1,5 @@
+import time
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
@@ -7,7 +9,7 @@ from ..config import get_config
 from ..db import get_db
 from ..deps import current_user, member_user
 from ..models import AppSettings, Notification, NotificationRead, User
-from ..quant.data import fetch_klines
+from ..quant.data import asset_class, fetch_klines, has_twelvedata_key, normalize_symbol, valid_symbol
 
 router = APIRouter(prefix="/api", tags=["misc"])
 
@@ -21,15 +23,16 @@ class SettingsBody(BaseModel):
     @field_validator("symbols")
     @classmethod
     def _s(cls, v: list[str]) -> list[str]:
-        out = list(dict.fromkeys(s.strip().upper() for s in v))
-        if any(not s.isalnum() or len(s) > 15 for s in out):
-            raise ValueError("Symbols must look like BTCUSDT")
+        out = list(dict.fromkeys(normalize_symbol(s) for s in v))
+        if any(not valid_symbol(s) for s in out):
+            raise ValueError("Market names look like BTCUSDT, XAU/USD or EUR/USD")
         return out
 
 
 def settings_dict(s: AppSettings) -> dict:
     return {"symbols": s.symbols, "paused": s.paused, "notify_telegram": s.notify_telegram,
-            "telegram_chat_id": s.telegram_chat_id, "telegram_available": bool(get_config().telegram_bot_token)}
+            "telegram_chat_id": s.telegram_chat_id, "telegram_available": bool(get_config().telegram_bot_token),
+            "twelvedata_available": has_twelvedata_key()}
 
 
 @router.get("/settings")
@@ -41,27 +44,40 @@ def get_settings(_: User = Depends(current_user), db: Session = Depends(get_db))
 def put_settings(body: SettingsBody, _: User = Depends(member_user), db: Session = Depends(get_db)):
     s = db.get(AppSettings, 1)
     cfg = get_config()
-    for sym in body.symbols:  # reject typos early
+    for sym in [x for x in body.symbols if x not in s.symbols]:  # only check newly added markets
+        if asset_class(sym) == "markets" and not has_twelvedata_key():
+            raise HTTPException(422, "Gold/forex needs a Twelve Data key. Add TWELVEDATA_API_KEY on the server.")
         try:
             fetch_klines(sym, "1h", 2, bases=cfg.market_bases)
         except Exception:
-            raise HTTPException(422, f"{sym} was not found on the exchange")
+            raise HTTPException(422, f"Could not find {sym}. Check the spelling, or your data plan may not include it.")
     s.symbols, s.paused = body.symbols, body.paused
     s.notify_telegram, s.telegram_chat_id = body.notify_telegram, body.telegram_chat_id.strip()
     db.commit()
     return settings_dict(s)
 
 
+_prices: dict[str, tuple[float, float | None]] = {}
+
+
+def _price(sym: str) -> float | None:
+    ttl = 60 if asset_class(sym) == "crypto" else 900   # protect free-plan credits for gold/forex
+    hit = _prices.get(sym)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    try:
+        p = float(fetch_klines(sym, "1h", 1, bases=get_config().market_bases)["close"].iloc[-1])
+        _prices[sym] = (time.time(), p)
+        return p
+    except Exception:
+        _prices[sym] = (time.time() - ttl + 60, hit[1] if hit else None)  # retry in a minute
+        return hit[1] if hit else None
+
+
 @router.get("/market/prices")
 def prices(symbols: str, _: User = Depends(current_user)):
-    cfg = get_config()
-    out = {}
-    for sym in [x.strip().upper() for x in symbols.split(",") if x.strip()][:12]:
-        try:
-            out[sym] = float(fetch_klines(sym, "1h", 1, bases=cfg.market_bases)["close"].iloc[-1])
-        except Exception:
-            out[sym] = None
-    return out
+    syms = [normalize_symbol(x) for x in symbols.split(",") if x.strip()][:12]
+    return {sym: _price(sym) for sym in syms if valid_symbol(sym)}
 
 
 @router.get("/notifications")

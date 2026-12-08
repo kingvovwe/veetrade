@@ -34,5 +34,5 @@ def get_signal(sid: int, db: Session = Depends(get_db)):
 @router.post("/scan", dependencies=[Depends(member_user)])
 def scan_now(db: Session = Depends(get_db)):
     r = svc.scan(db, force=True)
-    r["closed"] = svc.evaluate_open(db)
+    r["closed"] = svc.evaluate_open(db, force=True)
     return r

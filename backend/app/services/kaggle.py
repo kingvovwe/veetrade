@@ -45,8 +45,10 @@ def post(path, **kw):
     print("callback failed:", last)
 
 try:
+    from quant.data import set_twelvedata_key
     from quant.train import run_job
     from quant.inference import Bundle
+    set_twelvedata_key(CONFIG["job"].get("td_key", ""))
     bundle, metrics = run_job(CONFIG["job"])
     raw = Bundle.to_bytes(bundle)
     post("/complete", data={"metrics": json.dumps(metrics)}, files={"model": ("model.json.gz", raw)})
@@ -56,6 +58,17 @@ except Exception:
     post("/fail", data={"error": tb[-1500:]})
     raise
 '''
+
+
+def friendly_error(e: Exception) -> str:
+    status = getattr(e, "status", None)
+    if status in (401, 403):
+        return "Kaggle rejected the login. Check KAGGLE_USERNAME and KAGGLE_KEY on the server."
+    if status == 429:
+        return "Kaggle says too many requests. Wait a few minutes and try again."
+    if status:
+        return f"Kaggle returned an error ({status}): {getattr(e, 'reason', '')}"
+    return str(e)[:300]
 
 
 def configured() -> bool:
@@ -80,7 +93,7 @@ def build_script(run_id: int, token: str, symbols: list[str], timeframe: str, ba
         "callback": f"{c.public_backend_url.rstrip('/')}/api/internal/training/{run_id}",
         "token": token,
         "job": {"symbols": symbols, "timeframe": timeframe, "bars": bars,
-                "params": DEFAULT_PARAMS, "bases": c.market_bases},
+                "params": DEFAULT_PARAMS, "bases": c.market_bases, "td_key": c.twelvedata_api_key},
     }
     b64 = lambda o: base64.b64encode(json.dumps(o).encode()).decode()  # noqa: E731
     return KERNEL_TEMPLATE.replace("__FILES__", b64(files)).replace("__CONFIG__", b64(config))
@@ -113,7 +126,7 @@ def start_training(db: Session, user_id: int, symbols: list[str], timeframe: str
             raise RuntimeError(str(err))
         run.kernel_ref, run.status = ref, "running"
     except Exception as e:
-        run.status, run.error, run.finished_at = "failed", f"Could not start Kaggle kernel: {e}"[:1000], utcnow()
+        run.status, run.error, run.finished_at = "failed", f"Could not start the Kaggle job. {friendly_error(e)}"[:1000], utcnow()
     db.commit()
     return run
 

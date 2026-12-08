@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     kaggle_kernel_slug: str = "signal-trainer"
 
     market_base_urls: str = "https://data-api.binance.vision,https://api.binance.com"
+    twelvedata_api_key: str = ""
     telegram_bot_token: str = ""
 
     scan_interval_seconds: int = 60

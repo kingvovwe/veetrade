@@ -112,6 +112,7 @@ def train_from_frames(frames: dict[str, pd.DataFrame], timeframe: str, params: d
         log(f"{side}: auc={metrics[side]['auc']:.3f} ev_r={metrics[side]['ev_r_net']:.3f} "
             f"trades={metrics[side]['trades_at_threshold']} enabled={metrics[side]['enabled']}")
 
+    metrics["params"] = params
     metrics["passed"] = any(metrics[s]["enabled"] for s in ("long", "short"))
     metrics["rows"] = {"train": len(tr), "val": len(va_a) + len(va_b), "test": len(te)}
     metrics["test_period"] = {"from": te.index.min().isoformat(), "to": te.index.max().isoformat()}

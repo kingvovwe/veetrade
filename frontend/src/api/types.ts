@@ -28,7 +28,7 @@ export interface ModelVersion {
   id: number; timeframe: string; symbols: string[]; status: "ready" | "rejected"; is_active: boolean;
   created_at: string; training_run_id: number | null;
   metrics: { long: SideMetrics; short: SideMetrics; passed: boolean; rows: { train: number; val: number; test: number };
-    test_period: { from: string; to: string } };
+    test_period: { from: string; to: string }; params?: { tp_atr: number; sl_atr: number; horizon: number } };
 }
 export interface TrainingRun {
   id: number; status: "queued" | "running" | "completed" | "failed"; symbols: string[]; timeframe: string;
@@ -36,7 +36,8 @@ export interface TrainingRun {
   created_at: string; finished_at: string | null;
 }
 export interface AppSettings {
-  symbols: string[]; paused: boolean; notify_telegram: boolean; telegram_chat_id: string; telegram_available: boolean;
+  symbols: string[]; paused: boolean; notify_telegram: boolean; telegram_chat_id: string; telegram_available: boolean; twelvedata_available: boolean;
 }
+export interface TrainingConfig { kaggle_configured: boolean; twelvedata_configured: boolean; timeframes: string[] }
 export interface NotificationItem { id: number; kind: string; title: string; body: string; created_at: string; unread: boolean }
 export interface Notifications { unread: number; items: NotificationItem[] }

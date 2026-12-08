@@ -8,10 +8,12 @@ from . import scheduler
 from .config import get_config
 from .db import Base, SessionLocal, engine
 from .models import AppSettings
+from .quant import data as market_data
 from .routers import analytics, auth, misc, models, signals, training
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 cfg = get_config()
+market_data.set_twelvedata_key(cfg.twelvedata_api_key)
 
 
 @asynccontextmanager

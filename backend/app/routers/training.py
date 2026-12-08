@@ -5,14 +5,15 @@ import json
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import current_user, member_user
 from ..models import ModelVersion, TrainingRun, User, utcnow
-from ..quant.data import TF_MS
+from ..quant.data import TF_MS, asset_class, has_twelvedata_key, normalize_symbol, valid_symbol
 from ..services import kaggle
+from ..services.models import activate_model
 from ..services import signals as sigsvc
 from ..services.notify import notify
 
@@ -28,9 +29,11 @@ class StartBody(BaseModel):
     @field_validator("symbols")
     @classmethod
     def _s(cls, v: list[str]) -> list[str]:
-        out = [s.strip().upper() for s in v]
-        if any(not s.isalnum() or len(s) > 15 for s in out):
-            raise ValueError("Invalid symbol")
+        out = list(dict.fromkeys(normalize_symbol(s) for s in v))
+        if any(not valid_symbol(s) for s in out):
+            raise ValueError("Invalid market name")
+        if len({asset_class(s) for s in out}) > 1:
+            raise ValueError("Train crypto and gold/forex separately: pick one group at a time.")
         return out
 
     @field_validator("timeframe")
@@ -50,7 +53,8 @@ def run_dict(r: TrainingRun) -> dict:
 
 @router.get("/api/training/config")
 def cfg(_: User = Depends(current_user)):
-    return {"kaggle_configured": kaggle.configured(), "timeframes": list(TF_MS)}
+    return {"kaggle_configured": kaggle.configured(), "timeframes": list(TF_MS),
+            "twelvedata_configured": has_twelvedata_key()}
 
 
 @router.get("/api/training")
@@ -60,6 +64,8 @@ def list_runs(_: User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/api/training/start")
 def start(body: StartBody, user: User = Depends(member_user), db: Session = Depends(get_db)):
+    if any(asset_class(x) == "markets" for x in body.symbols) and not has_twelvedata_key():
+        raise HTTPException(409, "Gold/forex data needs a Twelve Data key. Add TWELVEDATA_API_KEY on the server.")
     try:
         run = kaggle.start_training(db, user.id, body.symbols, body.timeframe, body.bars)
     except RuntimeError as e:
@@ -96,17 +102,16 @@ async def complete(run_id: int, metrics: str = Form(...), model: UploadFile = Fi
                       status="ready" if passed else "rejected", training_run_id=run.id)
     db.add(mv)
     db.flush()
-    if passed:
-        db.execute(update(ModelVersion).values(is_active=False))
-        mv.is_active = True
     run.status, run.metrics, run.model_version_id = "completed", m, mv.id
     run.finished_at, run.token_hash = utcnow(), ""  # token is single use
     db.commit()
+    if passed:
+        activate_model(db, mv)
     kaggle.prune_models(db)
     sigsvc.reset_cache()
-    notify(db, "training", "Training finished" + (" - model activated" if passed else " - model rejected"),
-           f"Model #{mv.id}: " + ("passed the out-of-sample checks." if passed else
-                                   "no side beat the out-of-sample checks, so it was NOT activated."))
+    notify(db, "training", "AI training finished" + (": passed and turned on" if passed else ": not good enough"),
+           f"Model #{mv.id}: " + ("it found a pattern that held up on unseen history, so it was turned on." if passed else
+                                   "it did not beat guessing on unseen history, so it was NOT turned on."))
     return {"ok": True, "model_id": mv.id}
 
 
@@ -115,5 +120,5 @@ def fail(run_id: int, error: str = Form(""), x_run_token: str | None = Header(No
     run = _authorize(run_id, x_run_token, db)
     run.status, run.error, run.finished_at, run.token_hash = "failed", error[-1000:], utcnow(), ""
     db.commit()
-    notify(db, "training", "Training failed", error[-200:])
+    notify(db, "training", "AI training failed", error[-200:])
     return {"ok": True}

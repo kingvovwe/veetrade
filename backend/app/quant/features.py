@@ -53,9 +53,12 @@ def compute_features(df: pd.DataFrame) -> pd.DataFrame:
     f["adx"] = dx.ewm(alpha=1 / 14, adjust=False).mean()
     f["di_diff"] = pdi - mdi
 
+    # Gold/forex feeds often have no volume. Then these two features are a constant 0.
+    v = v.fillna(0.0)
+    has_vol = float(v.sum()) > 0
     vmean, vstd = v.rolling(48).mean(), v.rolling(48).std()
-    f["vol_z"] = (v - vmean) / vstd.replace(0, np.nan)
-    f["vol_trend"] = np.log((v.rolling(6).mean() + 1e-9) / (vmean + 1e-9))
+    f["vol_z"] = (v - vmean) / vstd.replace(0, np.nan) if has_vol else 0.0
+    f["vol_trend"] = np.log((v.rolling(6).mean() + 1e-9) / (vmean + 1e-9)) if has_vol else 0.0
 
     f["body"] = (c - o) / atr
     f["range_atr"] = (h - l) / atr

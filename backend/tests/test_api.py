@@ -28,7 +28,7 @@ def synth(n, seed):
     l = np.minimum(o, c) * 0.998
     end = pd.Timestamp.now(tz="UTC").floor("h") - pd.Timedelta(hours=1)
     idx = pd.date_range(end=end, periods=n, freq="h")
-    return pd.DataFrame({"open_ms": idx.astype("int64") // 10**6, "open": o, "high": h, "low": l, "close": c,
+    return pd.DataFrame({"open_ms": ((idx - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(milliseconds=1)).to_numpy().astype("int64"), "open": o, "high": h, "low": l, "close": c,
                          "volume": rng.lognormal(5, .4, n)}, index=idx)
 
 
@@ -95,6 +95,12 @@ def test_training_callback_scan_and_outcome(client, monkeypatch):
         db.get(AppSettings, 1).symbols = ["AAAUSDT"]; db.commit()
         res = sigsvc.scan(db, force=True)
         assert res["created"] == 1
+        fetches = []
+        orig = sigsvc.fetch_klines
+        monkeypatch.setattr(sigsvc, "fetch_klines", lambda *a, **k: (fetches.append(1), orig(*a, **k))[1])
+        sigsvc.scan(db); sigsvc.scan(db)
+        assert fetches == [], "no data requests until the next candle closes (protects free API credits)"
+        monkeypatch.setattr(sigsvc, "fetch_klines", orig)
         # fabricate future candles that hit TP/SL to test outcome evaluation
         last = df.iloc[-1]
         sig = db.query(sigsvc.Signal).first()

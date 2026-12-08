@@ -22,10 +22,10 @@ export default function Login() {
       <section className="bg-ink text-white p-8 md:p-14 flex flex-col justify-between">
         <p className="text-lg font-semibold tracking-tight">Signal Desk</p>
         <div className="my-12 max-w-md">
-          <h1 className="text-4xl md:text-5xl font-semibold leading-[1.05] tracking-tight">A target, a stop, and the odds that the target comes first.</h1>
-          <p className="mt-5 text-[#b9c6e4]">Every idea is checked against what actually happened, so you can see whether the odds were honest.</p>
+          <h1 className="text-4xl md:text-5xl font-semibold leading-[1.05] tracking-tight">A clear buy or sell idea, where to get out, and how likely it is to work.</h1>
+          <p className="mt-5 text-[#b9c6e4]">Every idea is checked against what really happened, so you can see whether the percentages can be trusted.</p>
         </div>
-        <p className="text-sm text-[#9fb0d3]">Analysis only. It never places orders. Not financial advice.</p>
+        <p className="text-sm text-[#9fb0d3]">Ideas only. It never places trades. Not financial advice.</p>
       </section>
       <section className="p-8 md:p-14 flex items-center">
         <form onSubmit={submit} className="w-full max-w-sm mx-auto grid gap-3">

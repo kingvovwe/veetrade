@@ -11,6 +11,7 @@ class Bundle:
     def __init__(self, data: dict):
         self.data = data
         self.timeframe: str = data["timeframe"]
+        self.symbols: list[str] = data["symbols"]
         self.params: dict = data["params"]
         self.feature_cols: list[str] = data["feature_cols"]
         self.sides: dict = data["sides"]

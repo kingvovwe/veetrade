@@ -1,3 +1,4 @@
+import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import InsightsIcon from "@mui/icons-material/Insights";
 import LogoutIcon from "@mui/icons-material/Logout";
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
@@ -10,10 +11,11 @@ import NotificationBell from "./NotificationBell";
 
 const NAV = [
   { to: "/", label: "Board", Icon: SpaceDashboardIcon },
-  { to: "/signals", label: "History", Icon: SsidChartIcon },
+  { to: "/signals", label: "Past ideas", Icon: SsidChartIcon },
   { to: "/performance", label: "Track record", Icon: InsightsIcon },
-  { to: "/models", label: "Models", Icon: ModelTrainingIcon },
+  { to: "/models", label: "AI models", Icon: ModelTrainingIcon },
   { to: "/settings", label: "Settings", Icon: SettingsIcon },
+  { to: "/guide", label: "How it works", Icon: HelpOutlineIcon },
 ];
 
 export default function Layout() {
@@ -23,7 +25,7 @@ export default function Layout() {
       <aside className="bg-ink text-white md:sticky md:top-0 md:h-screen flex md:flex-col items-center md:items-stretch gap-1 px-3 py-2 md:py-5 overflow-x-auto">
         <div className="hidden md:block px-3 pb-6">
           <p className="text-lg font-semibold tracking-tight">Signal Desk</p>
-          <p className="text-xs text-[#9fb0d3]">Market analysis only. No trading.</p>
+          <p className="text-xs text-[#9fb0d3]">Trade ideas only. It never places trades.</p>
         </div>
         <nav className="flex md:flex-col gap-1 flex-1" aria-label="Main">
           {NAV.map(({ to, label, Icon }) => (
